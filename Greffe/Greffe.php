@@ -14,7 +14,7 @@
  * Dernière modification: 2026-01-31 par Laurent Petroff
  * Ajout de la Facture
  * Impression et sauvegarde
- * Ajout ESPÈCES / CHÈQUE / VIREMENT et impression pour le trésorier (Merci à Th3ju)
+ * Ajout ESPÈCES / CHÈQUE / CB / VIREMENT et impression pour le trésorier (Merci à Th3ju)
  * Ajout facture club (2026-01-31)
  * Ajout persistance position après validation paiement (2026-01-31)
  * Inversion affichage Prénom/Nom (2026-01-31)
@@ -1125,7 +1125,7 @@ include('Common/Templates/head.php');
                                             <input type="hidden" name="archer_id" value="' . $archer['id'] . '">
                                             <input type="hidden" name="validate_payment" value="validate">' . $sortFields . $filterParams . '
                                             <select name="payment_method" required style="font-size:12px; padding:4px 6px; margin-right:5px; border:1px solid #ccc; border-radius:3px;">
-                                                <option value="ESPECE">Espèce</option><option value="CHEQUE">Chèque</option><option value="VIREMENT">Virement</option><option value="GRATUIT">Gratuit</option>
+                                                <option value="ESPECE">Espèce</option><option value="CHEQUE">Chèque</option><option value="CB">CB</option><option value="VIREMENT">Virement</option><option value="GRATUIT">Gratuit</option>
                                             </select>
                                             <button type="submit" class="payment-button validate" onclick="return confirmPayment(this, \'' . htmlspecialchars($archer['prenom'], ENT_QUOTES) . '\', \'' . htmlspecialchars($archer['nom'], ENT_QUOTES) . '\', \'' . htmlspecialchars($archer['club'], ENT_QUOTES) . '\', \'' . htmlspecialchars($archer['categorie'], ENT_QUOTES) . '\', \'' . $montant . '\', \'' . htmlspecialchars($cible_display_value, ENT_QUOTES) . '\')">Valider</button>
                                           </form>';
