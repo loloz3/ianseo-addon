@@ -26,6 +26,12 @@ OJA2 = 6;
 # Adultes (U21 à S3) - 2 départs ou plus (par départ supplémentaire) :
 OAA2 = 8;
 
+# CATÉGORIE U21
+# -------------
+# 0 = U21 est compté comme Adulte (Jeunes = U11 à U18)  [par défaut]
+# 1 = U21 est compté comme Jeune  (Jeunes = U11 à U21)
+U21_JEUNE = 1;
+
 # NOTES
 # -----
 # - U11, U13, U15, U18 = Catégories Jeunes

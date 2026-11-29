@@ -181,6 +181,12 @@ function parsePrixTxt($organizerClubCode = null, $organizerClubName = null) {
         }
     }
     
+    // Option : U21 compté comme Jeune (absent du fichier = 0 = adulte)
+    $u21Jeune = 0;
+    if (preg_match('/^\s*U21_JEUNE\s*=\s*([01])\s*;/m', $contenu, $m21)) {
+        $u21Jeune = (int)$m21[1];
+    }
+    
     $tarifs = [
         'clubs_autres' => [
             'jeunes' => [
@@ -206,14 +212,21 @@ function parsePrixTxt($organizerClubCode = null, $organizerClubName = null) {
     
     $tarifs['organizer_club_code'] = $organizerClubCode;
     $tarifs['organizer_club_name'] = $organizerClubName;
+    $tarifs['u21_jeune'] = $u21Jeune;
     
     return $tarifs;
 }
 
 // Fonction pour déterminer si c'est un jeune ou un adulte
-function getAgeCategory($categorie_code) {
+function getAgeCategory($categorie_code, $u21_jeune = false) {
     $jeunes_categories = ['U11', 'U13', 'U15', 'U18'];
-    $adultes_categories = ['U21', 'S1', 'S2', 'S3'];
+    $adultes_categories = ['S1', 'S2', 'S3'];
+    
+    if ($u21_jeune) {
+        $jeunes_categories[] = 'U21';
+    } else {
+        $adultes_categories[] = 'U21';
+    }
     
     foreach ($jeunes_categories as $cat) {
         if (stripos($categorie_code, $cat) !== false) {
@@ -233,7 +246,7 @@ function getAgeCategory($categorie_code) {
 // Fonction pour calculer le prix total
 function calculerPrix($club_country_code, $categorie_code, $nb_departs, $tarifs, $organizerClubCode) {
     $is_organizer = ($club_country_code == $organizerClubCode);
-    $age_category = getAgeCategory($categorie_code);
+    $age_category = getAgeCategory($categorie_code, !empty($tarifs['u21_jeune']));
     
     if ($is_organizer) {
         $prix_1_depart = $tarifs['organizer'][$age_category][1];
@@ -257,7 +270,7 @@ function calculerPrix($club_country_code, $categorie_code, $nb_departs, $tarifs,
 // Fonction pour calculer le prix par départ
 function calculerPrixParDepart($club_country_code, $categorie_code, $nb_departs, $tarifs, $organizerClubCode) {
     $is_organizer = ($club_country_code == $organizerClubCode);
-    $age_category = getAgeCategory($categorie_code);
+    $age_category = getAgeCategory($categorie_code, !empty($tarifs['u21_jeune']));
     
     if ($is_organizer) {
         $prix_1_depart = $tarifs['organizer'][$age_category][1];
