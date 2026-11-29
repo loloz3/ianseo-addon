@@ -30,7 +30,7 @@ OAA2 = 8;
 # -------------
 # 0 = U21 est compté comme Adulte (Jeunes = U11 à U18)  [par défaut]
 # 1 = U21 est compté comme Jeune  (Jeunes = U11 à U21)
-U21_JEUNE = 1;
+U21_JEUNE = 0;
 
 # NOTES
 # -----
