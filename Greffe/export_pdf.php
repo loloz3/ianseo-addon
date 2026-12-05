@@ -168,7 +168,8 @@ $clubFilter = isset($_GET['club']) ? $_GET['club'] : 'all';
 $categoryFilter = isset($_GET['category']) ? $_GET['category'] : 'all';
 $paymentFilter = isset($_GET['payment']) ? $_GET['payment'] : 'all';
 
-// Requête pour récupérer les archers
+
+// Requête pour récupérer les archers triés par Nom (puis Prénom) par ordre alphabétique
 $query = "SELECT 
     e.EnFirstName as nom,
     e.EnName as prenom,
@@ -183,8 +184,8 @@ FROM Entries e
 LEFT JOIN Countries c ON e.EnCountry = c.CoId AND e.EnTournament = c.CoTournament
 LEFT JOIN Qualifications q ON e.EnId = q.QuId
 WHERE e.EnTournament = $TourId AND e.EnAthlete = 1
-GROUP BY e.EnFirstName, e.EnName, c.CoName, c.CoCode
-ORDER BY e.EnName, e.EnFirstName";
+GROUP BY e.EnId, e.EnFirstName, e.EnName, c.CoName, c.CoCode
+ORDER BY nom ASC, prenom ASC";
 
 $Rs = safe_r_sql($query);
 
