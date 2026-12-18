@@ -631,13 +631,18 @@ include('Common/Templates/head.php');
 
 
 		</div>
-		
+
         <div class="tests-section">
+			<li class="task-item">
+                <span class="task-icon">ℹ️</span>
+                <a href="https://arc-occitanie.fr/wiki/doku.php?id=ianseo:modeles&do=recent" class="task-link" >DocuWiki arc-occitanie.fr</a>
+            </li>
+			
 			<li class="task-item">
                 <span class="task-icon">🛟</span>
                 <a href="<?php echo $basePath; ?>Modules/Custom/aide/ianseo_Backup.html" class="task-link" >Guide complet de sauvegarde d'IanSEo sous Windows</a>
             </li>
-		
+
 			<li class="task-item">
                 <span class="task-icon">🩺</span>
                 <a href="<?php echo $basePath; ?>Modules/Custom/test/isk-diagnostic.php" class="task-link" >ISK System Diagnostic</a>
