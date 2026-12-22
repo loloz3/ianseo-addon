@@ -1,4 +1,20 @@
 <?php
+/**
+ * @license Libre - Copyright (c) 2025 Auteur Original
+ * Libre d'utilisation, modification et distribution sous conditions:
+ * 1. Garder cette notice et la liste des contributeurs
+ * 2. Partager toute modification
+ * 3. Citer les contributeurs
+ * 
+ * Contributeurs:
+ * - Auteur Original
+ * - Laurent Petroff - Les Archers de Perols - (modif: 2026-12-22)
+ * 
+ * Dernière modification: 2026-12-22 par Laurent Petroff
+ * Aide à l’attribution de la catégorie appropriée aux para-archers
+ *
+ */
+
 require_once(dirname(__FILE__, 4) . '/config.php');
 require_once('Common/Fun_Various.inc.php');
 CheckTourSession(true);
