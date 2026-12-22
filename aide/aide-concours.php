@@ -405,6 +405,12 @@ include('Common/Templates/head.php');
                 <a href="<?php echo $basePath; ?>Partecipants/index.php" class="task-link" >Liste des participants</a>
             </li>
 			
+			<li class="task-item">
+                <span class="task-icon">♿</span>
+                <a href="<?php echo $basePath; ?>Modules/Custom/ParaFFTA/index.php" class="task-link" >Para FFTA : Catégories</a>
+            </li>
+			
+			
             <li class="task-item">
                 <span class="task-icon">✅</span>
                 <a href="<?php echo $basePath; ?>Modules/Sets/FR/Modules/Verification/Verification.php" class="task-link" >Vérification complète des inscriptions</a>
