@@ -27,6 +27,7 @@ These modules and their documentation were created with the assistance of Artifi
 - **GraphicalView** : vue graphique des cibles/archers pour faciliter affectation et contrôle.  
 - **Verif** : contrôles des inscriptions **Supprimé** : fonctionnalité désormais intégrée à IANSEO/FFTA.
 - **AutresTirs** : impression des « autres tirs ».  **Supprimé** : fonctionnalité désormais intégrée à IANSEO/FFTA.
+- **Para FFTA : Catégories** : Vérification de la catégorie des Para Archers.
 - **Greffe** : gestion simplifiée des greffes et tirs supplémentaires.  
 - **Aide Concours** : interface centralisée avec tous les raccourcis et procédures (avant/pendant/après la compétition).  
 - **Mise à jour automatique** : bouton intégré pour mettre à jour depuis GitHub.  
@@ -35,6 +36,7 @@ These modules and their documentation were created with the assistance of Artifi
 - **GraphicalView**: Graphical view of targets and archers to simplify assignment and control.
 - **Verif**: Registration checks (1 session / 2 sessions…).  **Removed:** feature now integrated into IANSEO/FFTA.
 - **AutresTirs**: Print for archers shooting outside the tournament.  **Removed:** feature now integrated into IANSEO/FFTA.
+- **Para FFTA : Catégories** : Verification of the Para Archery category.
 - **Greffe**: Simplified management of additional shoots.
 - **Competition Help**: Centralized interface with all shortcuts and procedures.
 - **Auto-update**: Built-in button to update from GitHub.
@@ -62,6 +64,7 @@ These modules and their documentation were created with the assistance of Artifi
 📁 Extrait du ZIP :
 ├── GraphicalView/
 ├── Greffe/
+├── ParaFFTA/
 ├── Perso/
 ├── ScoreCibles/
 ├── aide/
