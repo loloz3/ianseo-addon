@@ -1,12 +1,12 @@
 <?php
 /**
  * Script AJAX pour vérifier les flèches des archers avec filtrage par session
- * Adapté pour afficher 3 ou 6 dernières flèches selon le type de tournoi (Indoor/Outdoor)
+ * Utilise le nombre de flèches par volée défini dans la compétition (DistanceInformation)
  * Les archers avec QuIrmType <> 0 sont ignorés
  *
  * Règles de statut des cibles (calculées à chaque appel) :
  *  - BLEU   : aucun archer valide sur la cible
- *  - JAUNE  : volée incomplète (nb flèches % 3 != 0) OU décalage interne (archers avec nb de volées différents)
+ *  - JAUNE  : volée incomplète (nb flèches non multiple des flèches par volée) OU décalage interne (archers avec nb de volées différents)
  *  - VERT   : cible cohérente et au niveau du max de volées de la session
  *  - ROUGE  : cible cohérente mais en retard sur le max de volées de la session
  *
@@ -35,8 +35,8 @@ error_log("TourId utilisé: $TourId");
 error_log("Session sélectionnée: " . ($selectedSession ?? 'null'));
 error_log("getSessionsOnly: " . ($getSessionsOnly ? 'true' : 'false'));
 
-// Déterminer le nombre de flèches à afficher selon le type de tournoi
-$nbArrowsToShow = 6; // Valeur par défaut (extérieur)
+// Flèches par volée par défaut si la compétition ne les définit pas
+$defaultArrowsPerEnd = 6; // extérieur
 $tourTypeName = '';
 $numSessions = 1;
 
@@ -46,14 +46,35 @@ if ($TourId > 0) {
     if ($tourTypeResult && $tourTypeRow = safe_fetch($tourTypeResult)) {
         $tourTypeName = $tourTypeRow->ToTypeName;
         if (stripos($tourTypeName, 'Indoor') !== false) {
-            $nbArrowsToShow = 3;
+            $defaultArrowsPerEnd = 3;
         }
         if (isset($tourTypeRow->ToNumSession) && $tourTypeRow->ToNumSession > 0) {
             $numSessions = intval($tourTypeRow->ToNumSession);
         }
     }
 }
-error_log("Type de tournoi: $tourTypeName - Nb flèches à afficher: $nbArrowsToShow - Nb sessions max: $numSessions");
+error_log("Type de tournoi: $tourTypeName - Nb sessions max: $numSessions");
+
+// Flèches par volée des séries 1 et 2 pour un départ de qualification
+function getArrowsPerEnd($TourId, $session, $default) {
+    $arrows = [1 => $default, 2 => $default];
+    $result = safe_r_sql("
+        SELECT DiDistance, DiArrows
+        FROM DistanceInformation
+        WHERE DiTournament = " . intval($TourId) . "
+        AND DiSession = " . intval($session) . "
+        AND DiType = 'Q'
+        AND DiDistance IN (1, 2)
+    ");
+    if ($result) {
+        while ($row = safe_fetch($result)) {
+            if ($row->DiArrows > 0) {
+                $arrows[intval($row->DiDistance)] = intval($row->DiArrows);
+            }
+        }
+    }
+    return $arrows;
+}
 
 // Convertit une lettre de flèche en score
 function convertArrowToScore($letter) {
@@ -81,11 +102,11 @@ function getLastNScores($arrowString, $nbArrows) {
 }
 
 // Numéro de volée (nb de volées complètes)
-function getVolleyNumber($arrowString) {
+function getVolleyNumber($arrowString, $arrowsPerEnd) {
     if (empty($arrowString) || strlen(trim($arrowString)) == 0) {
         return 0;
     }
-    return floor(strlen(trim($arrowString)) / 3);
+    return intval(floor(strlen(trim($arrowString)) / $arrowsPerEnd));
 }
 
 // Score total calculé depuis une chaîne (fallback)
@@ -206,11 +227,12 @@ try {
     // ============================================================
     if ($getSessionsOnly) {
         $lastActiveSession = getLastActiveSession($TourId, $numSessions);
+        $arrowsPerEnd = getArrowsPerEnd($TourId, $lastActiveSession, $defaultArrowsPerEnd);
         $response = [
             'success' => true,
             'sessionsData' => $allSessionsData,
             'numSessionsMax' => $numSessions,
-            'nbArrowsToShow' => $nbArrowsToShow,
+            'nbArrowsToShow' => $arrowsPerEnd[1],
             'tourTypeName' => $tourTypeName,
             'lastActiveSession' => $lastActiveSession,
             'timestamp' => date('Y-m-d H:i:s')
@@ -226,7 +248,7 @@ try {
             'sessionsData' => [],
             'stats' => ['sessionStats' => []],
             'selectedSession' => $selectedSession,
-            'nbArrowsToShow' => $nbArrowsToShow,
+            'nbArrowsToShow' => $defaultArrowsPerEnd,
             'tourTypeName' => $tourTypeName,
             'numSessionsMax' => $numSessions,
             'timestamp' => date('Y-m-d H:i:s'),
@@ -242,6 +264,8 @@ try {
     if ($selectedSession < 1 || $selectedSession > $numSessions) {
         $selectedSession = min(array_keys($allSessionsData));
     }
+    
+    $arrowsPerEnd = getArrowsPerEnd($TourId, $selectedSession, $defaultArrowsPerEnd);
     
     // ============================================================
     // Batteries
@@ -327,11 +351,11 @@ try {
         $totalScoreD2 = intval($row->QuD2Score);
         $totalScore = $totalScoreD1 + $totalScoreD2;
         
-        $lastScoreD1 = getLastNScores($row->QuD1Arrowstring, $nbArrowsToShow);
-        $lastScoreD2 = getLastNScores($row->QuD2Arrowstring, $nbArrowsToShow);
+        $lastScoreD1 = getLastNScores($row->QuD1Arrowstring, $arrowsPerEnd[1]);
+        $lastScoreD2 = getLastNScores($row->QuD2Arrowstring, $arrowsPerEnd[2]);
         
-        $volleyNumberD1 = getVolleyNumber($row->QuD1Arrowstring);
-        $volleyNumberD2 = getVolleyNumber($row->QuD2Arrowstring);
+        $volleyNumberD1 = getVolleyNumber($row->QuD1Arrowstring, $arrowsPerEnd[1]);
+        $volleyNumberD2 = getVolleyNumber($row->QuD2Arrowstring, $arrowsPerEnd[2]);
         
         $archerData = [
             'quId' => intval($row->QuId),
@@ -347,6 +371,7 @@ try {
             'lastScoreD2' => $lastScoreD2,
             'volleyNumberD1' => $volleyNumberD1,
             'volleyNumberD2' => $volleyNumberD2,
+            'incompleteEnd' => ($arrowsD1 % $arrowsPerEnd[1] !== 0) || ($arrowsD2 % $arrowsPerEnd[2] !== 0),
             'totalScoreD1' => $totalScoreD1,
             'totalScoreD2' => $totalScoreD2,
             'totalScore' => $totalScore
@@ -426,9 +451,8 @@ try {
         $volleyCounts = [];
         $hasRemainder = false;
         foreach ($target['archers'] as $archer) {
-            $totalArrows = $archer['arrowsTotal'];
-            $volleyCounts[] = intval(floor($totalArrows / 3));
-            if ($totalArrows % 3 !== 0) {
+            $volleyCounts[] = $archer['volleyNumberD1'] + $archer['volleyNumberD2'];
+            if ($archer['incompleteEnd']) {
                 $hasRemainder = true;
             }
         }
@@ -502,7 +526,8 @@ try {
         'sessionsData' => $allSessionsData,
         'stats' => ['sessionStats' => $sessionStats],
         'selectedSession' => $selectedSession,
-        'nbArrowsToShow' => $nbArrowsToShow,
+        'nbArrowsToShow' => $arrowsPerEnd[1],
+        'arrowsPerEnd' => $arrowsPerEnd,
         'tourTypeName' => $tourTypeName,
         'numSessionsMax' => $numSessions,
         'timestamp' => date('Y-m-d H:i:s'),

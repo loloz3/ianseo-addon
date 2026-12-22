@@ -199,6 +199,7 @@ var checkInterval = null;
 var currentSession = null;
 var isFirstLoad = true;
 var nbArrowsToShow = 6;
+var arrowsPerEnd = null;   // flèches par volée des séries 1 et 2
 var tourTypeName = '';
 var ajaxBusy = false;       // évite d'empiler les requêtes si le réseau est lent
 var reqCounter = 0;         // permet d'ignorer les réponses périmées
@@ -362,6 +363,7 @@ function checkTargets(force) {
                 if (response.sessionsData && Object.keys(response.sessionsData).length > 0) {
                     if (!updateSessionSelector(response.sessionsData, numSessionsMax)) return;
                 }
+                arrowsPerEnd = response.arrowsPerEnd || null;
                 displayTargets(response.targets || []);
                 updateSessionStats(response.stats || {});
                 updateLastCheck();
@@ -463,11 +465,12 @@ function showTargetDetails(target) {
     }
     $('#detail-status').html('<div class="alert ' + alertClass + '">' + statusText + '</div>');
 
-    var arrowsLabel = (nbArrowsToShow === 3) ? '3 dernières flèches' : '6 dernières flèches';
+    var labelS1 = ((arrowsPerEnd && arrowsPerEnd[1]) || nbArrowsToShow) + ' dernières flèches';
+    var labelS2 = ((arrowsPerEnd && arrowsPerEnd[2]) || nbArrowsToShow) + ' dernières flèches';
     $('#detail-table thead tr').html(
         '<th>Départ</th><th>Cible</th><th>Lettre</th><th>Archer</th><th>Licence</th>' +
-        '<th>N° Volée S1</th><th>' + arrowsLabel + ' S1</th><th>Total S1</th>' +
-        '<th>N° Volée S2</th><th>' + arrowsLabel + ' S2</th><th>Total S2</th>' +
+        '<th>N° Volée S1</th><th>' + labelS1 + ' S1</th><th>Total S1</th>' +
+        '<th>N° Volée S2</th><th>' + labelS2 + ' S2</th><th>Total S2</th>' +
         '<th>Total</th><th>Statut</th>'
     );
 
@@ -477,8 +480,7 @@ function showTargetDetails(target) {
             var a = target.archers[i];
 
             var arrowClass = 'ok', statusTextDetails = 'OK';
-            var totalArrows = (a.arrowsD1 || 0) + (a.arrowsD2 || 0);
-            if (totalArrows % 3 !== 0) {
+            if (a.incompleteEnd) {
                 arrowClass = 'error';
                 statusTextDetails = 'A vérifier';
             } else if (target.hasDifferentArrowCounts && a.arrowsTotal !== target.averageArrows) {
