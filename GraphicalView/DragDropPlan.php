@@ -11,7 +11,7 @@
  * - Auteur Original
  * - Laurent Petroff - Les Archers de Perols - (modif: 2026-02-06)
  * 
- * Dernière modification: 2026-02-06 par Laurent Petroff
+ * Dernière modification: 2026-12-22 par Laurent Petroff
  *
  * Plan de Cibles graphique
  *
@@ -1276,6 +1276,26 @@ html, body {
     // Définir le mode debug pour les textes de face
     const isDebugMode = <?php echo defined('debug') && debug ? 'true' : 'false'; ?>;
     
+    // Code blason utilisé par les images et les règles, déduit de la taille et du nom
+    // (le TfId de la base varie d'un tournoi à l'autre)
+    // 1=40cm, 2=60cm, 3=80cm, 4=trispot 40 CO, 6=trispot 40 CL, 7=trispot 60
+    const getFaceCode = (archer) => {
+        const size = String(archer.tfW1 || '').trim();
+        const name = String(archer.tfName || '').toLowerCase();
+        const isTrispot = /tri-?spot|triple/.test(name);
+
+        if (size === '40') {
+            if (!isTrispot) return '1';
+            if (/poulie|compound|\bco\b/.test(name)) return '4';
+            if (/classique|recurve|\bcl\b/.test(name)) return '6';
+            return String(archer.division || '').includes('CO') ? '4' : '6';
+        }
+        if (size === '60') return isTrispot ? '7' : '2';
+        if (size === '80') return '3';
+        if (size === '122') return '2';
+        return archer.targetFace || ''; // pas d'information : valeur d'origine
+    };
+
     // FONCTION CORRIGÉE SELON LES NOUVELLES RÈGLES
     const checkPairValid = (face1, face2) => {
         if (!face1 || !face2) return true; // Une position vide est toujours valide
@@ -1287,6 +1307,11 @@ html, body {
         
         // Faces 4 et 6 - compatibles entre elles
         if ((face1 === '4' && face2 === '6') || (face1 === '6' && face2 === '4')) {
+            return true;
+        }
+        
+        // 40cm plein (1) et trispot CO (4) - compatibles entre eux
+        if ((face1 === '1' && face2 === '4') || (face1 === '4' && face2 === '1')) {
             return true;
         }
         
@@ -2512,7 +2537,8 @@ $Select = "SELECT
     echo json_encode($archers);
     ?>.map(archer => ({
         ...archer,
-        targetNo: convertDbToInterface(archer.targetNo)
+        targetNo: convertDbToInterface(archer.targetNo),
+        targetFace: getFaceCode(archer)
     }));
 
     const SESSIONS = <?php
@@ -3934,25 +3960,8 @@ const getTargetStandardImage = (targetId) => {
         const unitsDigit = getUnitsDigit();
         
         // Vérifier les paires A/C et B/D
-        const checkPairValidIndoor = (face1, face2) => {
-            if (!face1 || !face2) return true;
-            
-            // Face 3 (80cm) - ne peut être qu'avec une autre face 3
-            if (face1 === '3' || face2 === '3') {
-                return face1 === face2;
-            }
-            
-            // Faces 4 et 6 - compatibles entre elles
-            if ((face1 === '4' && face2 === '6') || (face1 === '6' && face2 === '4')) {
-                return true;
-            }
-            
-            // Toutes les autres faces doivent être identiques
-            return face1 === face2;
-        };
-        
-        if (!checkPairValidIndoor(targetFaces['A'], targetFaces['C']) || 
-            !checkPairValidIndoor(targetFaces['B'], targetFaces['D'])) {
+        if (!checkPairValid(targetFaces['A'], targetFaces['C']) || 
+            !checkPairValid(targetFaces['B'], targetFaces['D'])) {
             return { image: 'Img/xx.png', distance: firstDistance };
         }
         
