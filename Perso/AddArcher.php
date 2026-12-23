@@ -15,6 +15,7 @@
  *
  * Utilisation de la touche "enter" pour la recherche des archers
  * Champ Ind. / Team mis par default pour compétition simple
+ * Recherche simultanée dans les archers déjà inscrits, avec leur départ
  *
  */
 
@@ -59,6 +60,71 @@
 	}
 	
 	checkFullACL(AclParticipants, 'pEntries', AclReadWrite);
+
+	// Requête AJAX : archers déjà inscrits correspondant à la recherche
+	if (isset($_GET['ajax']) && $_GET['ajax']=='inscrits')
+	{
+		header('Content-Type: text/html; charset=UTF-8');
+
+		$find=array();
+		foreach (array('findCode','findAth','findCountry','findDiv','findCl','findSubCl') as $k)
+		{
+			$find[$k]=isset($_GET[$k]) ? trim((string)$_GET[$k]) : '';
+		}
+
+		$where=array('EnTournament=' . StrSafe_DB($_SESSION['TourId']));
+		if ($find['findCode']!=='')
+			$where[]='EnCode LIKE ' . StrSafe_DB($find['findCode'].'%');
+		if ($find['findAth']!=='')
+		{
+			$like=StrSafe_DB('%'.$find['findAth'].'%');
+			$where[]="(CONCAT(EnFirstName,' ',EnName) LIKE $like OR CONCAT(EnName,' ',EnFirstName) LIKE $like)";
+		}
+		if ($find['findCountry']!=='')
+			$where[]='(CoCode LIKE ' . StrSafe_DB($find['findCountry'].'%') . ' OR CoName LIKE ' . StrSafe_DB('%'.$find['findCountry'].'%') . ')';
+		if ($find['findDiv']!=='')
+			$where[]='EnDivision=' . StrSafe_DB($find['findDiv']);
+		if ($find['findCl']!=='')
+			$where[]='EnClass=' . StrSafe_DB($find['findCl']);
+		if ($find['findSubCl']!=='')
+			$where[]='EnSubClass=' . StrSafe_DB($find['findSubCl']);
+
+		$rs=safe_r_sql("SELECT EnCode, EnFirstName, EnName, EnDivision, EnClass, EnSubClass,
+				CoCode, CoName, QuSession, QuTarget, QuLetter
+			FROM Entries
+			LEFT JOIN Qualifications ON QuId=EnId
+			LEFT JOIN Countries ON CoId=EnCountry AND CoTournament=EnTournament
+			WHERE " . implode(' AND ', $where) . "
+			ORDER BY QuSession, QuTarget, QuLetter, EnFirstName, EnName");
+
+		$h=function($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+		$nb=safe_num_rows($rs);
+
+		echo '<table class="Tabella">';
+		echo '<tr><th>Départ</th><th>Cible</th><th>Code</th><th>Athlète</th><th>Club / Pays</th>'
+			. '<th>Division</th><th>Classe</th><th>Sous-classe</th></tr>';
+		while ($row=safe_fetch($rs))
+		{
+			$depart=$row->QuSession ? $row->QuSession : 'Non affecté';
+			$cible=$row->QuTarget ? $row->QuTarget . $row->QuLetter : '';
+
+			echo '<tr>'
+				. '<td class="Center"><b>' . $h($depart) . '</b></td>'
+				. '<td class="Center">' . $h($cible) . '</td>'
+				. '<td>' . $h($row->EnCode) . '</td>'
+				. '<td>' . $h($row->EnFirstName . ' ' . $row->EnName) . '</td>'
+				. '<td>' . $h($row->CoCode . ' - ' . $row->CoName) . '</td>'
+				. '<td class="Center">' . $h($row->EnDivision) . '</td>'
+				. '<td class="Center">' . $h($row->EnClass) . '</td>'
+				. '<td class="Center">' . $h($row->EnSubClass) . '</td>'
+				. '</tr>';
+		}
+		if (!$nb)
+			echo '<tr><td class="Center" colspan="8">Aucun archer inscrit ne correspond à cette recherche.</td></tr>';
+		echo '</table>';
+		echo '<div><i>' . $nb . ' inscrit(s) trouvé(s)</i></div>';
+		exit;
+	}
 
 	$id=isset($_REQUEST['id']) ? $_REQUEST['id'] : null;
 
@@ -1000,12 +1066,181 @@
 				<td class="Center" style="width:10%;"><input type="button" id="btnSearch" value="<?php print get_text('Search','Tournament');?>" onclick="FindArchers();" /></td>
 			</tr>
 		</table>
-	<div id="results">
+	<div id="results" class="liste7">
+	</div>
+
+	<!-- Masqué tant qu'aucune recherche n'a été lancée -->
+	<div id="blocInscrits" style="display:none;">
+	<table class="Tabella" style="margin-top:12px;">
+		<tr><th>Archers déjà inscrits à la compétition</th></tr>
+	</table>
+	<div id="inscrits" class="liste7">
+	</div>
 	</div>
 </div>
 </form>
 
+<style type="text/css">
+.liste7 { overflow-y: auto; }
+.liste7 tr.entete th { position: sticky; top: 0; }
+</style>
+
 <script type="text/javascript">
+var MIN_LIGNES = 3;   // nombre d'archers toujours visibles, même sur un petit écran
+var MARGE_BAS = 6;    // espace laissé sous la dernière liste, en pixels
+
+// Lignes d'archers d'une liste (marque aussi la ligne de titres)
+function lignesArchers(zone) {
+    return Array.prototype.filter.call(zone.querySelectorAll('tr'), function(tr) {
+        // Ligne d'archer : au moins une cellule <td> (le code peut être en <th>)
+        var estArcher = !!tr.querySelector('td');
+        tr.classList.toggle('entete', !estArcher);
+        return estArcher;
+    });
+}
+
+// Coupe une liste après la dernière ligne entière qui tient dans la place donnée
+function couperListe(zone, place) {
+    var lignes = lignesArchers(zone);
+    if (zone.scrollHeight <= place || lignes.length <= MIN_LIGNES) {
+        return;
+    }
+    var haut = zone.getBoundingClientRect().top - zone.scrollTop;
+    var hauteur = 0;
+    for (var i = 0; i < lignes.length; i++) {
+        var bas = lignes[i].getBoundingClientRect().bottom - haut;
+        if (i >= MIN_LIGNES && bas > place) {
+            break;
+        }
+        hauteur = bas;
+    }
+    zone.style.maxHeight = Math.ceil(hauteur) + 'px';
+}
+
+// Styles modifiés sur les blocs du gabarit, pour les remettre avant chaque calcul
+var stylesModifies = [];
+function modifierStyle(element, styles) {
+    stylesModifies.push([element, element.getAttribute('style')]);
+    Object.assign(element.style, styles);
+}
+function restaurerStyles() {
+    while (stylesModifies.length) {
+        var ancien = stylesModifies.pop();
+        if (ancien[1] === null) {
+            ancien[0].removeAttribute('style');
+        } else {
+            ancien[0].setAttribute('style', ancien[1]);
+        }
+    }
+}
+
+// Utilise toute la hauteur de la fenêtre pour les deux listes, sans grand ascenseur
+function ajusterListes() {
+    var finder = document.getElementById('finder');
+    var france = document.getElementById('results');
+    var inscrits = document.getElementById('inscrits');
+    france.style.maxHeight = '';
+    inscrits.style.maxHeight = '';
+    restaurerStyles();
+
+    // Blocs du gabarit qui découpent ou font défiler la page
+    var blocs = [];
+    for (var b = finder.parentElement; b && b !== document.body && b !== document.documentElement; b = b.parentElement) {
+        if (getComputedStyle(b).overflowY !== 'visible') {
+            blocs.push(b);
+        }
+    }
+    // Les prolonger jusqu'au bas de la fenêtre (du plus grand au plus petit)
+    blocs.slice().reverse().forEach(function(bloc) {
+        bloc.scrollTop = 0;
+        var haut = bloc.getBoundingClientRect().top + window.pageYOffset;
+        var hauteur = window.innerHeight - haut;
+        if (hauteur > bloc.offsetHeight) {
+            modifierStyle(bloc, {boxSizing: 'border-box', height: hauteur + 'px', maxHeight: 'none', flex: 'none'});
+        }
+    });
+
+    function basUtile() {
+        var bas = finder.getBoundingClientRect().bottom + window.pageYOffset;
+        blocs.forEach(function(bloc) { bas += bloc.scrollTop; });
+        return bas;
+    }
+
+    var h1 = france.offsetHeight;
+    var h2 = inscrits.offsetHeight;
+    var dispo = window.innerHeight - (basUtile() - h1 - h2) - MARGE_BAS;
+
+    // Une liste courte laisse sa place à l'autre
+    couperListe(france, Math.max(dispo / 2, dispo - h2));
+    // La seconde liste remplit exactement tout ce qui reste
+    var reste = dispo - france.offsetHeight;
+    if (h2 > reste) {
+        couperListe(inscrits, reste);
+        if (inscrits.offsetHeight < reste) {
+            inscrits.style.maxHeight = Math.floor(reste) + 'px';
+        }
+    }
+
+    // Tout est visible : on masque les grands ascenseurs
+    if (basUtile() <= window.innerHeight) {
+        window.scrollTo(window.pageXOffset, 0);
+        blocs.concat(document.documentElement).forEach(function(bloc) {
+            modifierStyle(bloc, {overflowY: 'hidden'});
+        });
+    }
+}
+window.addEventListener('resize', ajusterListes);
+
+// Recherche dans les archers déjà inscrits
+var derniereRecherche = 0;
+function chercherInscrits() {
+    var params = new URLSearchParams({ajax: 'inscrits'});
+    ['findCode', 'findAth', 'findCountry', 'findDiv', 'findCl', 'findSubCl'].forEach(function(id) {
+        var champ = document.getElementById(id);
+        if (champ) {
+            params.set(id, champ.value);
+        }
+    });
+    var numero = ++derniereRecherche;
+    var zone = document.getElementById('inscrits');
+    document.getElementById('blocInscrits').style.display = 'block';
+
+    fetch(<?php echo json_encode($_SERVER['PHP_SELF']); ?> + '?' + params.toString(), {credentials: 'same-origin'})
+        .then(function(reponse) {
+            if (!reponse.ok) {
+                throw new Error(reponse.status);
+            }
+            return reponse.text();
+        })
+        .then(function(html) {
+            // On ignore une réponse arrivée après une recherche plus récente
+            if (numero === derniereRecherche) {
+                zone.innerHTML = html;
+                ajusterListes();
+            }
+        })
+        .catch(function(erreur) {
+            if (numero === derniereRecherche) {
+                zone.textContent = 'Impossible de charger les inscrits (' + erreur.message + ').';
+            }
+        });
+}
+
+// Chaque recherche France lance aussi la recherche des inscrits
+var rechercheFrance = window.FindArchers;
+window.FindArchers = function() {
+    chercherInscrits();
+    return rechercheFrance.apply(this, arguments);
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    var resultats = document.getElementById('results');
+    new MutationObserver(function() {
+        ajusterListes();
+    }).observe(resultats, {childList: true, subtree: true});
+    ajusterListes();
+});
+
 // Fonction pour gérer la touche Entrée
 function handleEnterKey(event, nextFieldId) {
     if (event.keyCode === 13) {
