@@ -10,8 +10,9 @@
  * Contributeurs:
  * - Auteur Original
  * - IANSEO
+ * - Claude AI
  * 
- * Dernière modification: 2025-12-31 par Laurent Petroff - Les Archers de Perols - 
+ * Dernière modification: 2026-12-23 par Laurent Petroff - Les Archers de Perols - 
  *
  * Utilisation de la touche "enter" pour la recherche des archers
  * Champ Ind. / Team mis par default pour compétition simple
